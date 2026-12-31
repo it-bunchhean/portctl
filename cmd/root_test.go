@@ -3,11 +3,12 @@ package cmd
 import (
 	"bytes"
 	"io"
+	"runtime/debug"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/it-bunchhean/portix/internal/ports"
+	"github.com/it-bunchhean/portctl/internal/ports"
 )
 
 func TestInvalidInput(t *testing.T) {
@@ -47,6 +48,20 @@ func TestWithoutNoColor(t *testing.T) {
 	args, disabled := withoutNoColor([]string{"kill", "8080", "--no-color", "-y"})
 	if !disabled || strings.Join(args, " ") != "kill 8080 -y" {
 		t.Fatalf("got args %v, disabled %v", args, disabled)
+	}
+}
+
+func TestVersionFromBuildInfo(t *testing.T) {
+	old := version
+	t.Cleanup(func() { version = old })
+
+	version = "devel"
+	if got := versionFromBuildInfo(&debug.BuildInfo{Main: debug.Module{Version: "v0.1.0"}}, true); got != "v0.1.0" {
+		t.Fatalf("got %q, want v0.1.0", got)
+	}
+	version = "v9.8.7"
+	if got := versionFromBuildInfo(&debug.BuildInfo{Main: debug.Module{Version: "v0.1.0"}}, true); got != "v9.8.7" {
+		t.Fatalf("got %q, want ldflags version v9.8.7", got)
 	}
 }
 

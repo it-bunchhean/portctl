@@ -1,4 +1,4 @@
-module github.com/it-bunchhean/portix
+module github.com/it-bunchhean/portctl
 
 go 1.22
 

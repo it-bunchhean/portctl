@@ -1,4 +1,4 @@
-// Package cmd defines the portix command line.
+// Package cmd defines the portctl command line.
 package cmd
 
 import (
@@ -6,24 +6,25 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"text/tabwriter"
 	"time"
 
 	fatihcolor "github.com/fatih/color"
-	"github.com/it-bunchhean/portix/internal/ports"
+	"github.com/it-bunchhean/portctl/internal/ports"
 )
 
-var version = "0.1.0"
+var version = "devel"
 
-const usage = `portix: see what is using your ports, and free them
+const usage = `portctl: see what is using your ports, and free them
 
 Usage:
-  portix                        list all listening TCP ports
-  portix <port>                 show what is on a port
-  portix kill <port> [-y] [-f]  stop it (asks first; -f sends SIGKILL)
-  portix version
+  portctl                       list all listening TCP ports
+  portctl <port>                show what is on a port
+  portctl kill <port> [-y] [-f] stop it (asks first; -f sends SIGKILL)
+  portctl version
   --no-color                    disable colored output
 `
 
@@ -32,7 +33,7 @@ func Execute() error {
 	args, noColor := withoutNoColor(os.Args[1:])
 	err := runColored(args, os.Stdin, os.Stdout, colorEnabled(os.Stdout, noColor))
 	if err != nil {
-		fmt.Fprintln(os.Stderr, style(colorEnabled(os.Stderr, noColor), "portix:", fatihcolor.FgRed), err)
+		fmt.Fprintln(os.Stderr, style(colorEnabled(os.Stderr, noColor), "portctl:", fatihcolor.FgRed), err)
 	}
 	return err
 }
@@ -59,13 +60,13 @@ func runColored(args []string, in io.Reader, out io.Writer, color bool) error {
 		fmt.Fprint(out, usage)
 		return nil
 	case "--version", "version":
-		fmt.Fprintln(out, "portix", version)
+		fmt.Fprintln(out, "portctl", effectiveVersion())
 		return nil
 	case "kill":
 		return killColor(args[1:], in, out, color)
 	}
 	if len(args) > 1 {
-		return fmt.Errorf("too many arguments (see portix --help)")
+		return fmt.Errorf("too many arguments (see portctl --help)")
 	}
 	port, err := parsePort(args[0])
 	if err != nil {
@@ -182,6 +183,21 @@ func shortDir(dir string) string {
 		return "~/" + rest
 	}
 	return dir
+}
+
+func effectiveVersion() string {
+	info, ok := debug.ReadBuildInfo()
+	return versionFromBuildInfo(info, ok)
+}
+
+func versionFromBuildInfo(info *debug.BuildInfo, ok bool) string {
+	if version != "" && version != "devel" {
+		return version
+	}
+	if ok && info != nil && info.Main.Version != "" && info.Main.Version != "(devel)" {
+		return info.Main.Version
+	}
+	return "devel"
 }
 
 func formatUptime(d time.Duration) string {

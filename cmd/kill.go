@@ -11,7 +11,7 @@ import (
 	"time"
 
 	fatihcolor "github.com/fatih/color"
-	"github.com/it-bunchhean/portix/internal/ports"
+	"github.com/it-bunchhean/portctl/internal/ports"
 )
 
 func kill(args []string, in io.Reader, out io.Writer) error {
@@ -32,7 +32,7 @@ func killColor(args []string, in io.Reader, out io.Writer, color bool) error {
 		}
 	}
 	if len(targets) != 1 {
-		return errors.New("usage: portix kill <port> [-y] [-f]")
+		return errors.New("usage: portctl kill <port> [-y] [-f]")
 	}
 	port, err := parsePort(targets[0])
 	if err != nil {

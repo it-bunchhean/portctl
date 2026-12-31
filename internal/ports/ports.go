@@ -164,7 +164,7 @@ func List() ([]Listener, error) {
 		socks = append(socks, s...)
 	}
 	if !found {
-		return nil, errors.New("cannot read /proc/net: portix supports Linux only")
+		return nil, errors.New("cannot read /proc/net: portctl supports Linux only")
 	}
 
 	own, up := owners(), systemUptime()

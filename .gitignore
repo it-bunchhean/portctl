@@ -1,2 +1,3 @@
-portix
+portctl
+dist/
 *.zip

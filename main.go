@@ -3,7 +3,7 @@ package main
 import (
 	"os"
 
-	"github.com/it-bunchhean/portix/cmd"
+	"github.com/it-bunchhean/portctl/cmd"
 )
 
 func main() {

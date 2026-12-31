@@ -1,4 +1,4 @@
-# portix
+# portctl
 
 Portix shows which processes are listening on TCP ports and can stop a process
 after confirmation. It runs on Linux.

@@ -1,7 +1,8 @@
-// Package cmd defines the portly command line.
+// Package cmd defines the portix command line.
 package cmd
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"os"
@@ -10,53 +11,61 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/it-bunchhean/portly/internal/ports"
+	fatihcolor "github.com/fatih/color"
+	"github.com/it-bunchhean/portix/internal/ports"
 )
 
 var version = "0.1.0"
 
-const usage = `portly: see what is using your ports, and free them
+const usage = `portix: see what is using your ports, and free them
 
 Usage:
-  portly                        list all listening TCP ports
-  portly <port>                 show what is on a port
-  portly kill <port> [-y] [-f]  stop it (asks first; -f sends SIGKILL)
-  portly version
+  portix                        list all listening TCP ports
+  portix <port>                 show what is on a port
+  portix kill <port> [-y] [-f]  stop it (asks first; -f sends SIGKILL)
+  portix version
+  --no-color                    disable colored output
 `
 
 // Execute runs the command line and reports any error to stderr.
 func Execute() error {
-	err := run(os.Args[1:], os.Stdin, os.Stdout)
+	args, noColor := withoutNoColor(os.Args[1:])
+	err := runColored(args, os.Stdin, os.Stdout, colorEnabled(os.Stdout, noColor))
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "portly:", err)
+		fmt.Fprintln(os.Stderr, style(colorEnabled(os.Stderr, noColor), "portix:", fatihcolor.FgRed), err)
 	}
 	return err
 }
 
 func run(args []string, in io.Reader, out io.Writer) error {
+	args, noColor := withoutNoColor(args)
+	return runColored(args, in, out, colorEnabled(out, noColor))
+}
+
+func runColored(args []string, in io.Reader, out io.Writer, color bool) error {
 	if len(args) == 0 {
 		list, err := ports.List()
 		if err != nil {
 			return err
 		}
 		if len(list) == 0 {
-			fmt.Fprintln(out, "No listening TCP ports.")
+			fmt.Fprintln(out, style(color, "No listening TCP ports.", fatihcolor.Faint))
 			return nil
 		}
-		return printTable(out, list)
+		return printTableColor(out, list, color)
 	}
 	switch args[0] {
 	case "-h", "--help", "help":
 		fmt.Fprint(out, usage)
 		return nil
 	case "--version", "version":
-		fmt.Fprintln(out, "portly", version)
+		fmt.Fprintln(out, "portix", version)
 		return nil
 	case "kill":
-		return kill(args[1:], in, out)
+		return killColor(args[1:], in, out, color)
 	}
 	if len(args) > 1 {
-		return fmt.Errorf("too many arguments (see portly --help)")
+		return fmt.Errorf("too many arguments (see portix --help)")
 	}
 	port, err := parsePort(args[0])
 	if err != nil {
@@ -67,10 +76,10 @@ func run(args []string, in io.Reader, out io.Writer) error {
 		return err
 	}
 	if len(list) == 0 {
-		fmt.Fprintf(out, "Port %d is free.\n", port)
+		fmt.Fprintln(out, style(color, fmt.Sprintf("Port %d is free.", port), fatihcolor.FgGreen))
 		return nil
 	}
-	return printTable(out, list)
+	return printTableColor(out, list, color)
 }
 
 func parsePort(s string) (int, error) {
@@ -82,25 +91,66 @@ func parsePort(s string) (int, error) {
 }
 
 func printTable(w io.Writer, list []ports.Listener) error {
-	tw := tabwriter.NewWriter(w, 0, 0, 3, ' ', 0)
+	return printTableColor(w, list, false)
+}
+
+func printTableColor(w io.Writer, list []ports.Listener, color bool) error {
+	var plain bytes.Buffer
+	tw := tabwriter.NewWriter(&plain, 0, 0, 3, ' ', 0)
 	fmt.Fprintln(tw, "PORT\tPID\tPROCESS\tDIRECTORY\tUPTIME")
 	hidden := false
+	rows := make([][]string, 0, len(list))
 	for _, l := range list {
 		if l.PID == 0 {
 			hidden = true
-			fmt.Fprintf(tw, "%d\t-\t-\t-\t-\n", l.Port)
+			rows = append(rows, []string{strconv.Itoa(l.Port), "-", "-", "-", "-"})
+			fmt.Fprintln(tw, strings.Join(rows[len(rows)-1], "\t"))
 			continue
 		}
-		fmt.Fprintf(tw, "%d\t%d\t%s\t%s\t%s\n", l.Port, l.PID,
-			orDash(clean(l.Process)), orDash(clean(shortDir(l.Dir))), formatUptime(l.Uptime))
+		row := []string{strconv.Itoa(l.Port), strconv.Itoa(l.PID), orDash(clean(l.Process)), orDash(clean(shortDir(l.Dir))), formatUptime(l.Uptime)}
+		rows = append(rows, row)
+		fmt.Fprintln(tw, strings.Join(row, "\t"))
 	}
 	if err := tw.Flush(); err != nil {
 		return err
 	}
+	lines := strings.Split(strings.TrimSuffix(plain.String(), "\n"), "\n")
+	if _, err := fmt.Fprintln(w, colorizeTableLine(lines[0], []string{"PORT"}, color)); err != nil {
+		return err
+	}
+	for i, row := range rows {
+		if _, err := fmt.Fprintln(w, colorizeTableLine(lines[i+1], row, color)); err != nil {
+			return err
+		}
+	}
 	if hidden {
-		fmt.Fprintln(w, "\nSome owners are hidden. Run with sudo to see them.")
+		fmt.Fprintln(w, "\n"+style(color, "Some owners are hidden. Run with sudo to see them.", fatihcolor.FgYellow))
 	}
 	return nil
+}
+
+func colorizeTableLine(line string, cells []string, enabled bool) string {
+	attrs := [][]fatihcolor.Attribute{{fatihcolor.FgCyan}, nil, nil, nil, nil}
+	if len(cells) == 1 {
+		attrs = [][]fatihcolor.Attribute{{fatihcolor.Bold, fatihcolor.FgCyan}}
+	}
+	var out strings.Builder
+	cursor := 0
+	for i, cell := range cells {
+		idx := strings.Index(line[cursor:], cell)
+		if idx < 0 {
+			return line
+		}
+		idx += cursor
+		out.WriteString(line[cursor:idx])
+		if i > 0 && cell == "-" {
+			attrs[i] = []fatihcolor.Attribute{fatihcolor.Faint}
+		}
+		out.WriteString(style(enabled, cell, attrs[i]...))
+		cursor = idx + len(cell)
+	}
+	out.WriteString(line[cursor:])
+	return out.String()
 }
 
 // clean strips control characters so a process cannot inject terminal escapes.

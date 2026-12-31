@@ -3,7 +3,7 @@ package main
 import (
 	"os"
 
-	"github.com/it-bunchhean/portly/cmd"
+	"github.com/it-bunchhean/portix/cmd"
 )
 
 func main() {

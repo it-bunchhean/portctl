@@ -1,5 +1,5 @@
 /*
- Package ports finds listening TCP sockets and their owners using Linux /proc.
+Package ports finds listening TCP sockets and their owners using Linux /proc.
 */
 package ports
 
@@ -16,10 +16,9 @@ import (
 	"time"
 )
 
-
 /*
- Listener is one process listening on a TCP port.
- PID is 0 when the owner is not visible to the current user.
+Listener is one process listening on a TCP port.
+PID is 0 when the owner is not visible to the current user.
 */
 type Listener struct {
 	Port    int
@@ -40,7 +39,7 @@ const stateListen = "0A"
 const clockTicks = 100
 
 /*
- parseTable reads the format of /proc/net/tcp and /proc/net/tcp6.
+parseTable reads the format of /proc/net/tcp and /proc/net/tcp6.
 */
 func parseTable(r io.Reader) ([]socket, error) {
 	var out []socket
@@ -65,7 +64,7 @@ func parseTable(r io.Reader) ([]socket, error) {
 }
 
 /*
- startTicks extracts the process start time from /proc/<pid>/stat.
+startTicks extracts the process start time from /proc/<pid>/stat.
 */
 func startTicks(stat string) (uint64, error) {
 	// The process name may contain spaces or ")", so split after the last ")".
@@ -93,7 +92,7 @@ func systemUptime() time.Duration {
 }
 
 /*
- owners maps socket inodes to the PIDs holding them.
+owners maps socket inodes to the PIDs holding them.
 */
 func owners() map[string][]int {
 	m := map[string][]int{}
@@ -143,7 +142,7 @@ func describe(port, pid int, up time.Duration) Listener {
 }
 
 /*
- List returns all listening TCP ports, sorted by port then PID.
+List returns all listening TCP ports, sorted by port then PID.
 */
 func List() ([]Listener, error) {
 	var socks []socket
@@ -165,7 +164,7 @@ func List() ([]Listener, error) {
 		socks = append(socks, s...)
 	}
 	if !found {
-		return nil, errors.New("cannot read /proc/net: portly supports Linux only")
+		return nil, errors.New("cannot read /proc/net: portix supports Linux only")
 	}
 
 	own, up := owners(), systemUptime()
@@ -197,7 +196,7 @@ func List() ([]Listener, error) {
 }
 
 /*
- OnPort returns the listeners on a single port.
+OnPort returns the listeners on a single port.
 */
 func OnPort(port int) ([]Listener, error) {
 	all, err := List()

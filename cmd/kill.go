@@ -10,10 +10,15 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/it-bunchhean/portly/internal/ports"
+	fatihcolor "github.com/fatih/color"
+	"github.com/it-bunchhean/portix/internal/ports"
 )
 
 func kill(args []string, in io.Reader, out io.Writer) error {
+	return killColor(args, in, out, false)
+}
+
+func killColor(args []string, in io.Reader, out io.Writer, color bool) error {
 	var assumeYes, force bool
 	var targets []string
 	for _, a := range args {
@@ -27,7 +32,7 @@ func kill(args []string, in io.Reader, out io.Writer) error {
 		}
 	}
 	if len(targets) != 1 {
-		return errors.New("usage: portly kill <port> [-y] [-f]")
+		return errors.New("usage: portix kill <port> [-y] [-f]")
 	}
 	port, err := parsePort(targets[0])
 	if err != nil {
@@ -38,10 +43,10 @@ func kill(args []string, in io.Reader, out io.Writer) error {
 		return err
 	}
 	if len(list) == 0 {
-		fmt.Fprintf(out, "Port %d is free.\n", port)
+		fmt.Fprintln(out, style(color, fmt.Sprintf("Port %d is free.", port), fatihcolor.FgGreen))
 		return nil
 	}
-	if err := printTable(out, list); err != nil {
+	if err := printTableColor(out, list, color); err != nil {
 		return err
 	}
 	// Check every target before signalling any of them.
@@ -61,10 +66,10 @@ func kill(args []string, in io.Reader, out io.Writer) error {
 		sig, name = syscall.SIGKILL, "SIGKILL"
 	}
 	if !assumeYes {
-		fmt.Fprintf(out, "\nSend %s to %d process(es)? [y/N] ", name, len(list))
+		fmt.Fprint(out, "\n", style(color, fmt.Sprintf("Send %s to %d process(es)? [y/N] ", name, len(list)), fatihcolor.FgYellow))
 		answer, _ := bufio.NewReader(in).ReadString('\n')
 		if a := strings.ToLower(strings.TrimSpace(answer)); a != "y" && a != "yes" {
-			fmt.Fprintln(out, "Cancelled.")
+			fmt.Fprintln(out, style(color, "Cancelled.", fatihcolor.FgYellow))
 			return nil
 		}
 	}
@@ -95,7 +100,7 @@ func kill(args []string, in io.Reader, out io.Writer) error {
 			return err
 		}
 		if len(left) == 0 {
-			fmt.Fprintf(out, "Port %d is now free.\n", port)
+			fmt.Fprintln(out, style(color, fmt.Sprintf("Port %d is now free.", port), fatihcolor.FgGreen))
 			return nil
 		}
 		time.Sleep(100 * time.Millisecond)

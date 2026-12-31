@@ -1,40 +1,56 @@
-# portly
+# portix
 
-See what is using your ports, and free them. Linux only.
+Portix shows which processes are listening on TCP ports and can stop a process
+after confirmation. It runs on Linux.
 
 ## Install
 
-Needs Go 1.22 or newer.
+Requires Go 1.22 or newer:
 
-    go install .
+```sh
+go install github.com/it-bunchhean/portix@latest
+```
 
-This puts `portly` in `$(go env GOPATH)/bin`; make sure that is on your `PATH`.
+Ensure `$(go env GOPATH)/bin` is on your `PATH`.
 
 ## Usage
 
-    portly                 # list all listening TCP ports
-    portly 8080            # what is on port 8080?
-    portly kill 8080       # stop it (asks first, sends SIGTERM)
-    portly kill 8080 -f    # SIGKILL
-    portly kill 8080 -y    # no prompt
+```text
+$ portix
+PORT   PID   PROCESS   DIRECTORY   UPTIME
+8080   2417  server    ~/project   12m
+```
+
+| Command | Description |
+| --- | --- |
+| `portix` | List listening TCP ports. |
+| `portix <port>` | Show the listener on a port, or report that it is free. |
+| `portix kill <port>` | Show the listener and ask before sending SIGTERM. |
+| `portix kill <port> -y` | Send SIGTERM without prompting. |
+| `portix kill <port> -f` | Ask before sending SIGKILL. |
+| `portix kill <port> -y -f` | Send SIGKILL without prompting. |
+| `portix version` | Print the version. |
+
+`--no-color` disables ANSI colors. Color is also disabled for non-terminal
+output, when `NO_COLOR` is non-empty, or when `TERM=dumb`.
 
 ## How it works
 
-`/proc/net/tcp{,6}` lists listening sockets with their inode numbers. Each
-`/proc/<pid>/fd` is then scanned to find which process holds each inode.
+Portix reads `/proc/net/tcp` and `/proc/net/tcp6` for listening socket inodes,
+then scans `/proc/<pid>/fd` to find their process owners.
 
-## Limits
+## Limitations
 
-- Other users' processes are hidden unless you use `sudo`.
-- TCP only.
-- Docker-published ports are not killed; stop the container instead.
+- Only Linux and TCP listeners are supported.
+- Processes owned by other users may appear without owner details; run with
+  sufficient permissions to inspect them.
+- Portix refuses to stop PID 1, itself, hidden owners, and `docker-proxy`.
+- A process can exit or change owners between inspection and termination.
 
-## Test
+## Development
 
-    go test ./...
-
-## Ideas for next versions
-
-- Show container names for Docker ports
-- `--json` output
-- macOS support
+```sh
+gofmt -w .
+go vet ./...
+go test ./...
+```

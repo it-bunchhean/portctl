@@ -1,6 +1,6 @@
 # portctl
 
-`portctl` lists processes listening on TCP ports on Linux and can stop one with
+`portctl` - (port controller) lists processes listening on TCP ports on Linux and can stop one with
 confirmation. It reads Linux `/proc` data and supports IPv4 and IPv6 listeners.
 
 ## Install
@@ -114,7 +114,7 @@ sudo rm -f /usr/local/bin/portctl
 
 For a Go installation, remove `$(go env GOPATH)/bin/portctl`.
 
-## Development
+## Developement
 
 ```sh
 gofmt -w .
